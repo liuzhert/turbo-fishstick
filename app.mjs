@@ -1,4 +1,4 @@
-import {COUNTRIES,loadCountry,pointInGeometry} from './geo-core.mjs';
+import {COUNTRIES,loadCountry} from './geo-core.mjs';
     let generatorIndex;
     let scopeLoading = true;
     let switchVersion = 0;
@@ -83,8 +83,6 @@ function identifyProvince(lat,lng) { return generatorIndex?.find(lat,lng)?.name 
     }
 
 
-    let countryGeometry;
-    let countryGeometryPromise;
     function loadScopeRecords() {
       STORAGE_KEY=selectedCountry==='ARG'?'argentinaSamples-mapgenerator-v1':`streetviewSamples-${selectedCountry}-mapgenerator-v1`;
       if(selectedProvince)STORAGE_KEY+='-province-'+encodeURIComponent(selectedProvince);
@@ -117,13 +115,8 @@ function identifyProvince(lat,lng) { return generatorIndex?.find(lat,lng)?.name 
       setStatus(`正在加载${COUNTRIES[iso].name}…`);
       try {
         const index=await loadCountry(iso);
-        let country=null;
-        if(iso==='ARG'){
-          countryGeometryPromise??=fetch('./data/ARG-country.geojson').then(r=>{if(!r.ok)throw new Error('阿根廷国界文件读取失败。');return r.json()}).catch(e=>{countryGeometryPromise=null;throw e});
-          country=(await countryGeometryPromise).geometry;
-        }
         if(version!==switchVersion)return;
-        generatorIndex=index;countryGeometry=country;selectedCountry=iso;selectedProvince='';
+        generatorIndex=index;selectedCountry=iso;selectedProvince='';
         document.getElementById('countrySelect').value=iso;
         const select=document.getElementById('provinceSelect');select.replaceChildren();
         const all=document.createElement('option');all.value='';all.textContent='全国';select.appendChild(all);
@@ -142,7 +135,8 @@ function identifyProvince(lat,lng) { return generatorIndex?.find(lat,lng)?.name 
     };
     function permittedArea(lat,lng){
       const r=generatorIndex?.find(lat,lng);if(!r||selectedProvince&&r.name!==selectedProvince)return false;
-      return selectedCountry!=='ARG'||pointInGeometry(lng,lat,countryGeometry);
+      // Country membership is the union of the loaded ADM1 regions.
+      return true;
     }
     function checkedLocation(record){
       if(!record||!permittedArea(record.lat,record.lng))return null;
